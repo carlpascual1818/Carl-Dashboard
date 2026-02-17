@@ -50,6 +50,10 @@
     .toast { position:fixed; bottom:28px; right:28px; background:var(--green); color:#fff; padding:14px 22px; border-radius:10px; font-size:14px; font-weight:500; transform:translateY(80px); opacity:0; transition:all 0.3s; z-index:999; }
     .toast.show { transform:translateY(0); opacity:1; }
 
+    .card-field { width:100%; padding:10px 12px; border:1.5px solid var(--border); border-radius:7px; font-family:'DM Sans',sans-serif; font-size:13.5px; color:var(--ink); background:var(--white); outline:none; transition:border-color 0.15s; }
+    .card-field:focus { border-color:var(--accent); }
+    .card-field.textarea { resize:vertical; min-height:60px; }
+
     .loading { display:flex; align-items:center; justify-content:center; min-height:100vh; font-size:15px; color:var(--muted); }
 
     @media(max-width:900px){ .admin-sidebar{display:none} .admin-main{padding:32px 20px} }
@@ -117,10 +121,30 @@
 
       <div id="roleEditor" style="display:none">
         <div class="field"><label>Role Overview</label><textarea id="role-overview" placeholder="What this role does, who they report to, success metrics..."></textarea></div>
-        <div class="field"><label>Responsibilities (one per line)</label><textarea id="role-responsibilities" placeholder="- Manage customer support tickets\n- Train new CS team members\n- Weekly reporting to Operations Manager"></textarea></div>
-        <div class="field"><label>SOPs (JSON format)</label><textarea id="role-sops" placeholder='[{"title": "How to handle disputes", "content": "Step 1..."}]'></textarea></div>
-        <div class="field"><label>KPIs (JSON format)</label><textarea id="role-kpis" placeholder='[{"metric": "Response time", "target": "< 2 hours"}]'></textarea></div>
-        <div class="field"><label>Tools (JSON format)</label><textarea id="role-tools" placeholder='[{"name": "Zendesk", "purpose": "Ticket management"}]'></textarea></div>
+        
+        <div style="margin-top:32px; margin-bottom:20px;">
+          <label style="display:block; font-size:11px; font-weight:600; letter-spacing:1.5px; text-transform:uppercase; color:var(--muted); margin-bottom:12px;">Responsibilities</label>
+          <div id="responsibilities-list" style="display:flex; flex-direction:column; gap:10px; margin-bottom:12px;"></div>
+          <button onclick="addResponsibility()" style="display:flex; align-items:center; gap:8px; padding:10px 14px; border:1.5px dashed var(--border); border-radius:8px; background:none; font-family:'DM Sans',sans-serif; font-size:13px; color:var(--muted); cursor:pointer; transition:all 0.15s; width:100%;" onmouseover="this.style.borderColor='var(--accent)'; this.style.color='var(--accent)'" onmouseout="this.style.borderColor='var(--border)'; this.style.color='var(--muted)'">+ Add Responsibility</button>
+        </div>
+
+        <div style="margin-top:32px; margin-bottom:20px;">
+          <label style="display:block; font-size:11px; font-weight:600; letter-spacing:1.5px; text-transform:uppercase; color:var(--muted); margin-bottom:12px;">SOPs (Step-by-Step Procedures)</label>
+          <div id="sops-list" style="display:flex; flex-direction:column; gap:12px; margin-bottom:12px;"></div>
+          <button onclick="addSOP()" style="display:flex; align-items:center; gap:8px; padding:10px 14px; border:1.5px dashed var(--border); border-radius:8px; background:none; font-family:'DM Sans',sans-serif; font-size:13px; color:var(--muted); cursor:pointer; transition:all 0.15s; width:100%;" onmouseover="this.style.borderColor='var(--accent)'; this.style.color='var(--accent)'" onmouseout="this.style.borderColor='var(--border)'; this.style.color='var(--muted)'">+ Add SOP</button>
+        </div>
+
+        <div style="margin-top:32px; margin-bottom:20px;">
+          <label style="display:block; font-size:11px; font-weight:600; letter-spacing:1.5px; text-transform:uppercase; color:var(--muted); margin-bottom:12px;">KPIs (Key Performance Indicators)</label>
+          <div id="kpis-list" style="display:flex; flex-direction:column; gap:12px; margin-bottom:12px;"></div>
+          <button onclick="addKPI()" style="display:flex; align-items:center; gap:8px; padding:10px 14px; border:1.5px dashed var(--border); border-radius:8px; background:none; font-family:'DM Sans',sans-serif; font-size:13px; color:var(--muted); cursor:pointer; transition:all 0.15s; width:100%;" onmouseover="this.style.borderColor='var(--accent)'; this.style.color='var(--accent)'" onmouseout="this.style.borderColor='var(--border)'; this.style.color='var(--muted)'">+ Add KPI</button>
+        </div>
+
+        <div style="margin-top:32px; margin-bottom:20px;">
+          <label style="display:block; font-size:11px; font-weight:600; letter-spacing:1.5px; text-transform:uppercase; color:var(--muted); margin-bottom:12px;">Tools</label>
+          <div id="tools-list" style="display:flex; flex-direction:column; gap:12px; margin-bottom:12px;"></div>
+          <button onclick="addTool()" style="display:flex; align-items:center; gap:8px; padding:10px 14px; border:1.5px dashed var(--border); border-radius:8px; background:none; font-family:'DM Sans',sans-serif; font-size:13px; color:var(--muted); cursor:pointer; transition:all 0.15s; width:100%;" onmouseover="this.style.borderColor='var(--accent)'; this.style.color='var(--accent)'" onmouseout="this.style.borderColor='var(--border)'; this.style.color='var(--muted)'">+ Add Tool</button>
+        </div>
       </div>
     </div>
 
@@ -181,6 +205,10 @@
   let currentRoleData = {};
   let companyData = { name: '[Company Name]', tagline: 'Building brands that convert.', lastUpdated: 'February 2026' };
   let permissions = [];
+  let roleResponsibilities = [];
+  let roleSOPs = [];
+  let roleKPIs = [];
+  let roleTools = [];
 
   async function init() {
     const { data: { session } } = await supabaseClient.auth.getSession();
@@ -301,19 +329,107 @@
     
     if (data) {
       document.getElementById('role-overview').value = data.role_overview || '';
-      document.getElementById('role-responsibilities').value = (data.responsibilities || []).join('\n');
-      document.getElementById('role-sops').value = JSON.stringify(data.sops || [], null, 2);
-      document.getElementById('role-kpis').value = JSON.stringify(data.kpis || [], null, 2);
-      document.getElementById('role-tools').value = JSON.stringify(data.tools || [], null, 2);
+      roleResponsibilities = data.responsibilities || [];
+      roleSOPs = data.sops || [];
+      roleKPIs = data.kpis || [];
+      roleTools = data.tools || [];
     } else {
       document.getElementById('role-overview').value = '';
-      document.getElementById('role-responsibilities').value = '';
-      document.getElementById('role-sops').value = '[]';
-      document.getElementById('role-kpis').value = '[]';
-      document.getElementById('role-tools').value = '[]';
+      roleResponsibilities = [];
+      roleSOPs = [];
+      roleKPIs = [];
+      roleTools = [];
     }
 
+    renderResponsibilities();
+    renderSOPs();
+    renderKPIs();
+    renderTools();
+
     document.getElementById('roleEditor').style.display = 'block';
+  }
+
+  function renderResponsibilities() {
+    const list = document.getElementById('responsibilities-list');
+    list.innerHTML = roleResponsibilities.map((r, i) => `
+      <div style="display:flex; gap:8px; align-items:flex-start;">
+        <textarea oninput="roleResponsibilities[${i}] = this.value" style="flex:1; padding:10px 12px; border:1.5px solid var(--border); border-radius:7px; font-family:'DM Sans',sans-serif; font-size:13.5px; color:var(--ink); background:var(--white); outline:none; resize:vertical; min-height:60px;" onfocus="this.style.borderColor='var(--accent)'" onblur="this.style.borderColor='var(--border)'">${r}</textarea>
+        <button onclick="removeResponsibility(${i})" style="background:#fee2e2; color:#dc2626; border:none; padding:8px; border-radius:6px; cursor:pointer; font-size:14px; flex-shrink:0;">✕</button>
+      </div>
+    `).join('');
+  }
+
+  function addResponsibility() {
+    roleResponsibilities.push('');
+    renderResponsibilities();
+  }
+
+  function removeResponsibility(i) {
+    roleResponsibilities.splice(i, 1);
+    renderResponsibilities();
+  }
+
+  function renderSOPs() {
+    const list = document.getElementById('sops-list');
+    list.innerHTML = roleSOPs.map((s, i) => `
+      <div style="background:var(--white); border:1.5px solid var(--border); border-radius:10px; padding:20px; position:relative;">
+        <button onclick="removeSOP(${i})" style="position:absolute; top:12px; right:12px; background:#fee2e2; color:#dc2626; border:none; padding:6px 10px; border-radius:6px; cursor:pointer; font-size:13px;">Remove</button>
+        <input type="text" placeholder="SOP Title" value="${s.title || ''}" oninput="roleSOPs[${i}].title = this.value" style="width:100%; padding:10px 12px; border:1.5px solid var(--border); border-radius:7px; font-family:'DM Sans',sans-serif; font-size:14px; font-weight:600; color:var(--ink); background:var(--paper); outline:none; margin-bottom:10px;" onfocus="this.style.borderColor='var(--accent)'" onblur="this.style.borderColor='var(--border)'">
+        <textarea placeholder="Step-by-step instructions..." oninput="roleSOPs[${i}].content = this.value" style="width:100%; padding:10px 12px; border:1.5px solid var(--border); border-radius:7px; font-family:'DM Sans',sans-serif; font-size:13.5px; color:var(--ink); background:var(--white); outline:none; resize:vertical; min-height:100px;" onfocus="this.style.borderColor='var(--accent)'" onblur="this.style.borderColor='var(--border)'">${s.content || ''}</textarea>
+      </div>
+    `).join('');
+  }
+
+  function addSOP() {
+    roleSOPs.push({ title: '', content: '' });
+    renderSOPs();
+  }
+
+  function removeSOP(i) {
+    roleSOPs.splice(i, 1);
+    renderSOPs();
+  }
+
+  function renderKPIs() {
+    const list = document.getElementById('kpis-list');
+    list.innerHTML = roleKPIs.map((k, i) => `
+      <div style="background:var(--white); border:1.5px solid var(--border); border-radius:10px; padding:16px 18px; position:relative; display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+        <button onclick="removeKPI(${i})" style="position:absolute; top:12px; right:12px; background:#fee2e2; color:#dc2626; border:none; padding:4px 8px; border-radius:4px; cursor:pointer; font-size:12px;">✕</button>
+        <input type="text" placeholder="Metric name" value="${k.metric || ''}" oninput="roleKPIs[${i}].metric = this.value" style="padding:10px 12px; border:1.5px solid var(--border); border-radius:7px; font-family:'DM Sans',sans-serif; font-size:13.5px; color:var(--ink); background:var(--paper); outline:none;" onfocus="this.style.borderColor='var(--accent)'" onblur="this.style.borderColor='var(--border)'">
+        <input type="text" placeholder="Target" value="${k.target || ''}" oninput="roleKPIs[${i}].target = this.value" style="padding:10px 12px; border:1.5px solid var(--border); border-radius:7px; font-family:'DM Sans',sans-serif; font-size:13.5px; color:var(--ink); background:var(--paper); outline:none;" onfocus="this.style.borderColor='var(--accent)'" onblur="this.style.borderColor='var(--border)'">
+      </div>
+    `).join('');
+  }
+
+  function addKPI() {
+    roleKPIs.push({ metric: '', target: '' });
+    renderKPIs();
+  }
+
+  function removeKPI(i) {
+    roleKPIs.splice(i, 1);
+    renderKPIs();
+  }
+
+  function renderTools() {
+    const list = document.getElementById('tools-list');
+    list.innerHTML = roleTools.map((t, i) => `
+      <div style="background:var(--white); border:1.5px solid var(--border); border-radius:10px; padding:16px 18px; position:relative; display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+        <button onclick="removeTool(${i})" style="position:absolute; top:12px; right:12px; background:#fee2e2; color:#dc2626; border:none; padding:4px 8px; border-radius:4px; cursor:pointer; font-size:12px;">✕</button>
+        <input type="text" placeholder="Tool name" value="${t.name || ''}" oninput="roleTools[${i}].name = this.value" style="padding:10px 12px; border:1.5px solid var(--border); border-radius:7px; font-family:'DM Sans',sans-serif; font-size:13.5px; color:var(--ink); background:var(--paper); outline:none;" onfocus="this.style.borderColor='var(--accent)'" onblur="this.style.borderColor='var(--border)'">
+        <input type="text" placeholder="Purpose" value="${t.purpose || ''}" oninput="roleTools[${i}].purpose = this.value" style="padding:10px 12px; border:1.5px solid var(--border); border-radius:7px; font-family:'DM Sans',sans-serif; font-size:13.5px; color:var(--ink); background:var(--paper); outline:none;" onfocus="this.style.borderColor='var(--accent)'" onblur="this.style.borderColor='var(--border)'">
+      </div>
+    `).join('');
+  }
+
+  function addTool() {
+    roleTools.push({ name: '', purpose: '' });
+    renderTools();
+  }
+
+  function removeTool(i) {
+    roleTools.splice(i, 1);
+    renderTools();
   }
 
   async function saveAll() {
@@ -335,26 +451,13 @@
     // Save role data if editing
     const role = document.getElementById('roleSelect').value;
     if (role && document.getElementById('roleEditor').style.display !== 'none') {
-      const responsibilities = document.getElementById('role-responsibilities').value
-        .split('\n')
-        .map(r => r.trim())
-        .filter(Boolean);
-
-      let sops = [];
-      let kpis = [];
-      let tools = [];
-
-      try { sops = JSON.parse(document.getElementById('role-sops').value); } catch(e) {}
-      try { kpis = JSON.parse(document.getElementById('role-kpis').value); } catch(e) {}
-      try { tools = JSON.parse(document.getElementById('role-tools').value); } catch(e) {}
-
       await supabaseClient.from('sop_roles').upsert({
         role,
         role_overview: document.getElementById('role-overview').value,
-        responsibilities,
-        sops,
-        kpis,
-        tools,
+        responsibilities: roleResponsibilities.filter(r => r.trim()),
+        sops: roleSOPs.filter(s => s.title || s.content),
+        kpis: roleKPIs.filter(k => k.metric || k.target),
+        tools: roleTools.filter(t => t.name || t.purpose),
         updated_at: new Date().toISOString()
       }, { onConflict: 'role' });
     }
